@@ -1,0 +1,106 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: users
+    // Fields: uid, name, email, phoneNumber, photoURL, currentPosition
+    //
+    // Collection: circles
+    // Fields: name, ownerId, inviteCode, members (array of uids)
+    //
+    // Collection: geofences
+    // Fields: name, circleId, center, radius, activeForMembers, createdBy
+    //
+    // Collection: alerts
+    // Fields: userId, geofenceId, geofenceName, userName, type, timestamp, circleId
+    //
+    // ===============================================================
+
+    // Helper Functions
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isAuthorized() {
+      return isAuthenticated() && 
+        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.isAuthorized == true || isAdmin());
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() &&
+        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' ||
+          (request.auth.token.email == "rudimarsexta@gmail.com" && request.auth.token.email_verified == true));
+    }
+
+    function isCircleMember(circleId) {
+      return isAuthorized() && request.auth.uid in get(/databases/$(database)/documents/circles/$(circleId)).data.members;
+    }
+
+    // Domain Validators
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'name']) &&
+             data.uid is string && data.name is string && data.name.size() < 100;
+    }
+
+    function isValidCircle(data) {
+      return data.keys().hasAll(['name', 'ownerId', 'inviteCode', 'members']) &&
+             data.name is string && data.name.size() > 0 && data.name.size() < 50 &&
+             data.members is list && data.members.size() <= 50;
+    }
+
+    function isValidGeofence(data) {
+      return data.keys().hasAll(['name', 'circleId', 'center', 'radius', 'activeForMembers']) &&
+             data.name is string && data.name.size() > 0 && data.name.size() < 50 &&
+             data.radius is number && data.radius > 0 && data.radius <= 50000 &&
+             data.activeForMembers is list;
+    }
+
+    function isValidAlert(data) {
+      return data.keys().hasAll(['userId', 'geofenceId', 'type', 'timestamp', 'circleId']) &&
+             data.type in ['entry', 'exit'];
+    }
+
+    // Rules
+    match /system/config {
+      allow read: if isAuthenticated();
+      allow write: if isAdmin();
+    }
+
+    match /users/{uid} {
+      allow read: if isAuthenticated(); // Needed to see family members
+      allow create: if isOwner(uid) && isValidUser(request.resource.data);
+      allow update: if isOwner(uid) && isValidUser(request.resource.data);
+    }
+
+    match /circles/{circleId} {
+      allow read: if isAuthorized() && (request.auth.uid in resource.data.members);
+      allow create: if isAuthorized() && isValidCircle(request.resource.data) && request.resource.data.ownerId == request.auth.uid;
+      allow update: if isAuthorized() && (request.auth.uid in resource.data.members) && isValidCircle(request.resource.data);
+      allow delete: if isAuthorized() && resource.data.ownerId == request.auth.uid;
+    }
+
+    match /geofences/{geofenceId} {
+      allow read: if isAuthorized() && isCircleMember(resource.data.circleId);
+      allow create: if isAuthorized() && isValidGeofence(request.resource.data) && isCircleMember(request.resource.data.circleId);
+      allow update: if isAuthorized() && isCircleMember(resource.data.circleId) && isValidGeofence(request.resource.data);
+      allow delete: if isAuthorized() && isCircleMember(resource.data.circleId);
+    }
+
+    match /alerts/{alertId} {
+      allow read: if isAuthorized() && isCircleMember(resource.data.circleId);
+      allow create: if isAuthorized() && isValidAlert(request.resource.data) && isCircleMember(request.resource.data.circleId);
+    }
+
+    match /test/{docId} {
+      allow read: if true;
+    }
+  }
+}

@@ -1,0 +1,110 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "User profile and current location",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "name": { "type": "string" },
+        "email": { "type": "string" },
+        "phoneNumber": { "type": "string" },
+        "photoURL": { "type": "string" },
+        "isAuthorized": { "type": "boolean", "description": "Whether the user has entered a valid system invite code" },
+        "currentPosition": {
+          "type": "object",
+          "properties": {
+            "lat": { "type": "number" },
+            "lng": { "type": "number" },
+            "lastUpdated": { "type": "string", "format": "date-time" }
+          }
+        }
+      },
+      "required": ["uid", "name"]
+    },
+    "Circle": {
+      "title": "Circle",
+      "description": "A family circle for sharing locations",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "ownerId": { "type": "string" },
+        "inviteCode": { "type": "string" },
+        "members": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      },
+      "required": ["name", "ownerId", "inviteCode", "members"]
+    },
+    "Geofence": {
+      "title": "Geofence",
+      "description": "Geographical perimeter for alerts",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "circleId": { "type": "string" },
+        "center": {
+          "type": "object",
+          "properties": {
+            "lat": { "type": "number" },
+            "lng": { "type": "number" }
+          }
+        },
+        "radius": { "type": "number", "description": "Radius in meters" },
+        "activeForMembers": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "createdBy": { "type": "string" }
+      },
+      "required": ["name", "circleId", "center", "radius", "activeForMembers"]
+    },
+    "Alert": {
+      "title": "Alert",
+      "description": "Notification when a user enters/exits a geofence",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "geofenceId": { "type": "string" },
+        "geofenceName": { "type": "string" },
+        "userName": { "type": "string" },
+        "type": { "type": "string", "enum": ["entry", "exit"] },
+        "timestamp": { "type": "string", "format": "date-time" },
+        "circleId": { "type": "string" }
+      },
+      "required": ["userId", "geofenceId", "type", "timestamp", "circleId"]
+    },
+    "SystemConfig": {
+      "title": "SystemConfig",
+      "description": "Global application configuration",
+      "type": "object",
+      "properties": {
+        "inviteCode": { "type": "string", "description": "The master code to access the system" }
+      },
+      "required": ["inviteCode"]
+    }
+  },
+  "firestore": {
+    "/system/config": {
+      "schema": "SystemConfig",
+      "description": "Global settings"
+    },
+    "/users/{uid}": {
+      "schema": "User",
+      "description": "User profiles"
+    },
+    "/circles/{circleId}": {
+      "schema": "Circle",
+      "description": "Family circles"
+    },
+    "/geofences/{geofenceId}": {
+      "schema": "Geofence",
+      "description": "Geofences defined by users"
+    },
+    "/alerts/{alertId}": {
+      "schema": "Alert",
+      "description": "Historical alerts"
+    }
+  }
+}

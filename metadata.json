@@ -1,0 +1,5 @@
+{
+  "name": "FamilyLink",
+  "description": "Rastreador familiar em tempo real com cercas virtuais e alertas.",
+  "requestFramePermissions": ["geolocation"]
+}
